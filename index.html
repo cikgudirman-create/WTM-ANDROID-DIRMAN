@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+
+<meta name="viewport"
+content="width=device-width,height=device-height,
+initial-scale=1.0,maximum-scale=1.0,
+user-scalable=no,viewport-fit=cover">
+
+<title>CENDEKIA PAI</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;background:black;font-family:'Roboto Condensed',sans-serif;overflow:hidden;touch-action:none}
+#root{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:black}
+#app{position:relative;width:800px;height:1422px;background:black;transform-origin:center;transform:scale(var(--scale))}
+.safe{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.hidden{display:none}
+.hex{clip-path:polygon(10% 0%,90% 0%,100% 50%,90% 100%,10% 100%,0% 50%)}
+.question-box{background:linear-gradient(180deg,#1a1a1a,#0b2a35);border:3px solid transparent;border-image:linear-gradient(135deg,#fde68a,#f59e0b,#b45309) 1;padding:28px;box-shadow:0 14px 28px rgba(0,0,0,.8)}
+.answer-box{background:linear-gradient(180deg,#081821,#030b10);border:2px solid transparent;border-image:linear-gradient(135deg,#fde68a,#f59e0b,#b45309) 1;padding:22px;font-size:24px;font-weight:700;cursor:pointer;transition:.25s}
+.answer-box.locked{pointer-events:none;background:linear-gradient(180deg,#081821,#030b10)!important;color:white!important}
+#qaArea{position:absolute;left:50%;bottom:190px;transform:translateX(-50%);width:640px}
+#ladder{position:absolute;left:50%;bottom:530px;transform:translateX(-50%);width:240px;height:360px;background:#000;border-radius:18px;padding:14px;display:flex;flex-direction:column-reverse}
+.ladder-item{padding:8px;font-size:15px;font-weight:bold;color:#facc15}
+.ladder-item.active{background:#fde68a;color:black;border-radius:10px}
+#logoIntro{width:270px;position:absolute;top:500px;left:50%;transform:translateX(-50%) scale(.2);opacity:0;animation:zoomOut 2.5s forwards}
+@keyframes zoomOut{to{transform:translateX(-50%) scale(1);opacity:1}}
+</style>
+</head>
+
+<body>
+<div id="root">
+<div id="app" class="text-white safe">
+
+<div id="bgIntro" class="absolute inset-0" style="background:url('./assets/images/bg-intro.png') center / cover no-repeat;"></div>
+<div id="bgGame" class="absolute inset-0 hidden" style="background:url('./assets/images/bg-game.png') center / cover no-repeat;"></div>
+
+<audio id="introMusic" src="./assets/audio/intro.mp3" preload="auto" playsinline></audio>
+<audio id="bgm" src="./assets/audio/bgm.mp3" preload="auto" playsinline loop></audio>
+<audio id="benar" src="./assets/audio/benar.mp3" preload="auto" playsinline></audio>
+<audio id="salah" src="./assets/audio/salah.mp3" preload="auto" playsinline></audio>
+
+<div id="introScreen" class="absolute inset-0 z-30">
+  <img id="logoIntro" src="./assets/images/logo.png">
+  <button onclick="startGame()" style="position:absolute;left:50%;transform:translateX(-50%);bottom:450px;width:420px;height:110px;background:transparent;border:none;"></button>
+</div>
+
+<div id="game" class="hidden absolute inset-0 z-20">
+  <div id="ladder"></div>
+  <div id="qaArea">
+    <div class="question-box hex mb-8">
+      <h2 id="question" class="text-center text-3xl font-bold"></h2>
+    </div>
+    <div class="grid grid-cols-2 gap-6">
+      <div class="answer-box hex" onclick="answer(0)">A. <span id="a0"></span></div>
+      <div class="answer-box hex" onclick="answer(1)">B. <span id="a1"></span></div>
+      <div class="answer-box hex" onclick="answer(2)">C. <span id="a2"></span></div>
+      <div class="answer-box hex" onclick="answer(3)">D. <span id="a3"></span></div>
+    </div>
+  </div>
+</div>
+
+<div id="result" class="hidden absolute inset-0 z-30 bg-black/80 flex flex-col items-center justify-center">
+  <h2 class="text-4xl font-bold">PERMAINAN SELESAI</h2>
+  <div id="money" class="text-yellow-400 text-4xl mt-4"></div>
+  <button onclick="location.reload()" class="bg-green-600 px-12 py-4 rounded-full text-2xl mt-6">MAIN LAGI</button>
+</div>
+
+</div>
+</div>
+
+<script>
+function resizeGame(){
+  const scale=Math.min(window.innerWidth/800,window.innerHeight/1422);
+  document.getElementById("app").style.setProperty("--scale",scale);
+}
+["load","resize"].forEach(e=>window.addEventListener(e,resizeGame));
+
+let audioUnlocked=false;
+function unlockAudio(){
+  if(audioUnlocked) return;
+  audioUnlocked=true;
+
+  introMusic.volume=0.6;
+  introMusic.play().then(()=>{
+    setTimeout(()=>introMusic.pause(),200);
+  }).catch(()=>{});
+
+  [bgm,benar,salah].forEach(a=>{
+    a.muted=false;
+    a.currentTime=0;
+  });
+}
+
+document.addEventListener("touchstart",unlockAudio,{once:true});
+document.addEventListener("click",unlockAudio,{once:true});
+
+function stopAudio(a){a.pause();a.currentTime=0}
+
+/* ===== BANK SOAL TIDAK DIUBAH ===== */
+const bankSoalK3=[
+{q:"Rukun Islam pertama adalah …",a:["Zakat","Puasa","Syahadat","Haji"],c:2},
+{q:"Allah Maha Esa artinya …",a:["Kuat","Satu","Adil","Besar"],c:1},
+{q:"Shalat wajib sehari semalam … kali",a:["3","4","5","6"],c:2},
+{q:"Kitab suci umat Islam adalah …",a:["Injil","Taurat","Zabur","Al-Qur'an"],c:3},
+{q:"Nabi terakhir adalah Nabi …",a:["Isa","Musa","Muhammad","Ibrahim"],c:2}
+];
+const bankSoalK4=[...bankSoalK3];
+const bankSoalK5=[...bankSoalK3];
+const bankSoalK6=[...bankSoalK3];
+
+const ladderMoney=[
+"Rp 50.000","Rp 125.000","Rp 250.000","Rp 500.000",
+"Rp 1.000.000","Rp 2.000.000","Rp 4.000.000",
+"Rp 8.000.000","Rp 16.000.000","Rp 32.000.000",
+"Rp 64.000.000","Rp 125.000.000","Rp 250.000.000",
+"Rp 500.000.000","Rp 1 Miliar"
+];
+
+function buildSoal(){
+  const pick=(a,n)=>[...a].sort(()=>Math.random()-0.5).slice(0,n);
+  return [...pick(bankSoalK3,5),...pick(bankSoalK4,4),...pick(bankSoalK5,3),...pick(bankSoalK6,3)];
+}
+
+let soalMain=[],level=0,locked=false;
+
+function startGame(){
+  unlockAudio();
+  stopAudio(introMusic);
+
+  bgm.volume=0.7;
+  bgm.currentTime=0;
+  bgm.play().catch(()=>{});
+
+  introScreen.classList.add("hidden");
+  bgIntro.classList.add("hidden");
+  bgGame.classList.remove("hidden");
+  game.classList.remove("hidden");
+
+  soalMain=buildSoal();
+  level=0;
+  load();
+}
+
+function load(){
+  locked=false;
+  document.querySelectorAll(".answer-box").forEach(el=>el.classList.remove("locked"));
+  const s=soalMain[level];
+  question.innerText=s.q;
+  s.a.forEach((v,i)=>document.getElementById("a"+i).innerText=v);
+  ladder.innerHTML="";
+  ladderMoney.forEach((m,i)=>{
+    const d=document.createElement("div");
+    d.className="ladder-item"+(i===level?" active":"");
+    d.innerText=(i+1)+". "+m;
+    ladder.appendChild(d);
+  });
+}
+
+function answer(i){
+  if(locked) return;
+  locked=true;
+  document.querySelectorAll(".answer-box").forEach(el=>el.classList.add("locked"));
+  if(i===soalMain[level].c){
+    benar.currentTime=0; benar.play();
+    level++;
+    level>=15?setTimeout(()=>endGame(level-1),700):setTimeout(load,700);
+  }else{
+    salah.currentTime=0; salah.play();
+    setTimeout(()=>endGame(level-1),700);
+  }
+}
+
+function endGame(lv){
+  stopAudio(bgm);
+  game.classList.add("hidden");
+  result.classList.remove("hidden");
+  money.innerText=ladderMoney[lv]||"Rp 0";
+}
+</script>
+</body>
+</html>
